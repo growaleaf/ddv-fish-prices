@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disney Dreamlight Valley: Fish Sell Price &amp; Energy Reference</title>
+<style>
+  :root {
+    --bg: #15171e;
+    --panel: #1f222c;
+    --border: #363a48;
+    --text: #e8e9ee;
+    --muted: #949aad;
+    --accent: #4c8c6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+  }
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin: 0 0 4px;
+  }
+  p.sub {
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: 0.9rem;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  select, input[type="text"] {
+    padding: 10px;
+    font-size: 1rem;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  input[type="text"] {
+    width: 100%;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-top: 16px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th.active {
+    color: var(--text);
+  }
+  th .arrow {
+    font-size: 0.75em;
+    margin-left: 4px;
+  }
+  td.num, th.num {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+    padding: 12px 0;
+  }
+  #lookup-result {
+    margin-top: 12px;
+    font-size: 0.9rem;
+  }
+  #lookup-result .hit {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 8px;
+  }
+  #lookup-result .hit strong {
+    color: var(--accent);
+  }
+  footer {
+    color: var(--muted);
+    font-size: 0.78rem;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 32px;
+  }
+  footer p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Disney Dreamlight Valley: Fish Sell Price &amp; Energy Reference</h1>
+  <p class="sub">Look up a fish, or sort the full table by coins, energy, or coins-per-energy to decide what to sell and what to eat.</p>
+
+  <div class="panel">
+    <label for="lookup-input">Find a fish</label>
+    <input type="text" id="lookup-input" placeholder="Type a fish name, e.g. Anglerfish">
+    <div id="lookup-result"></div>
+  </div>
+
+  <div class="panel">
+    <div class="controls">
+      <div>
+        <label for="biome-select">Biome</label>
+        <select id="biome-select">
+          <option value="all">All biomes</option>
+        </select>
+      </div>
+    </div>
+    <table id="fish-table">
+      <thead>
+        <tr>
+          <th data-key="name">Fish<span class="arrow"></span></th>
+          <th data-key="biomes">Biome(s)<span class="arrow"></span></th>
+          <th class="num" data-key="coins">Coins<span class="arrow"></span></th>
+          <th class="num" data-key="energy">Energy<span class="arrow"></span></th>
+          <th class="num" data-key="coinsPerEnergy">Coins / energy<span class="arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody id="fish-tbody"></tbody>
+    </table>
+    <div id="empty-msg" class="empty" style="display:none;">No fish match this filter.</div>
+  </div>
+
+  <footer id="disclosure">
+    <p>Data source: charlieintel.com, "All Disney Dreamlight Valley Fish Locations &amp; Sell Prices" (guide published 2022-11-04). Fetched 2026-11-28.</p>
+    <p>24 fish parsed across 7 biomes (43 biome listings before de-duplication). Covers the biomes and fish in the 2022 guide; newer fish and biomes added to the game since are not included here. Verify in-game.</p>
+    <p>Single source, spot-checked against primagames.com for Anglerfish (1,500 coins, matches). Coins-per-energy is a simple ratio to help decide sell vs. eat; it does not account for any in-game recipe or quest value a fish may have.</p>
+  </footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var tbody = document.getElementById("fish-tbody");
+  var emptyMsg = document.getElementById("empty-msg");
+  var biomeSelect = document.getElementById("biome-select");
+  var lookupInput = document.getElementById("lookup-input");
+  var lookupResult = document.getElementById("lookup-result");
+  var headers = document.querySelectorAll("#fish-table th[data-key]");
+
+  var sortKey = "coins";
+  var sortDir = -1;
+
+  var biomes = [];
+  FISH.forEach(function (f) {
+    f.biomes.forEach(function (b) {
+      if (biomes.indexOf(b) === -1) biomes.push(b);
+    });
+  });
+  biomes.sort();
+  biomes.forEach(function (b) {
+    var opt = document.createElement("option");
+    opt.value = b;
+    opt.textContent = b;
+    biomeSelect.appendChild(opt);
+  });
+
+  function rowsFor(fish) {
+    return fish.map(function (f) {
+      return {
+        name: f.name,
+        biomes: f.biomes.join(", "),
+        coins: f.coins,
+        energy: f.energy,
+        coinsPerEnergy: Math.round((f.coins / f.energy) * 100) / 100
+      };
+    });
+  }
+
+  function currentRows() {
+    var biome = biomeSelect.value;
+    var filtered = FISH.filter(function (f) {
+      return biome === "all" || f.biomes.indexOf(biome) !== -1;
+    });
+    var rows = rowsFor(filtered);
+    rows.sort(function (a, b) {
+      var av = a[sortKey];
+      var bv = b[sortKey];
+      if (typeof av === "string") {
+        return sortDir * av.localeCompare(bv);
+      }
+      return sortDir * (av - bv);
+    });
+    return rows;
+  }
+
+  function render() {
+    var rows = currentRows();
+    tbody.innerHTML = "";
+    if (rows.length === 0) {
+      emptyMsg.style.display = "block";
+      return;
+    }
+    emptyMsg.style.display = "none";
+
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+
+      var tdName = document.createElement("td");
+      tdName.textContent = r.name;
+      tr.appendChild(tdName);
+
+      var tdBiomes = document.createElement("td");
+      tdBiomes.textContent = r.biomes;
+      tr.appendChild(tdBiomes);
+
+      var tdCoins = document.createElement("td");
+      tdCoins.className = "num";
+      tdCoins.textContent = r.coins;
+      tr.appendChild(tdCoins);
+
+      var tdEnergy = document.createElement("td");
+      tdEnergy.className = "num";
+      tdEnergy.textContent = r.energy;
+      tr.appendChild(tdEnergy);
+
+      var tdRatio = document.createElement("td");
+      tdRatio.className = "num";
+      tdRatio.textContent = r.coinsPerEnergy;
+      tr.appendChild(tdRatio);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderLookup() {
+    var q = lookupInput.value.trim().toLowerCase();
+    lookupResult.innerHTML = "";
+    if (q.length === 0) return;
+    var matches = FISH.filter(function (f) {
+      return f.name.toLowerCase().indexOf(q) !== -1;
+    });
+    if (matches.length === 0) {
+      var none = document.createElement("div");
+      none.className = "hit";
+      none.textContent = "No fish matches \"" + lookupInput.value.trim() + "\".";
+      lookupResult.appendChild(none);
+      return;
+    }
+    matches.forEach(function (f) {
+      var hit = document.createElement("div");
+      hit.className = "hit";
+      hit.innerHTML = "<strong>" + f.name + "</strong>: " + f.coins + " coins, " + f.energy +
+        " energy. Found in: " + f.biomes.join(", ") + ".";
+      lookupResult.appendChild(hit);
+    });
+  }
+
+  headers.forEach(function (th) {
+    th.addEventListener("click", function () {
+      var key = th.getAttribute("data-key");
+      if (sortKey === key) {
+        sortDir = -sortDir;
+      } else {
+        sortKey = key;
+        sortDir = key === "name" || key === "biomes" ? 1 : -1;
+      }
+      headers.forEach(function (h) {
+        h.classList.remove("active");
+        h.querySelector(".arrow").textContent = "";
+      });
+      th.classList.add("active");
+      th.querySelector(".arrow").textContent = sortDir === 1 ? "↑" : "↓";
+      render();
+    });
+  });
+
+  biomeSelect.addEventListener("change", render);
+  lookupInput.addEventListener("input", renderLookup);
+
+  render();
+})();
+</script>
+</body>
+</html>
